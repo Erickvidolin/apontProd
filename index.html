@@ -233,13 +233,13 @@ input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-
 .card{position:relative}
 
 /* ── Inputs de medição (verde dentro do limite, vermelho fora) ── */
-.med-input{border:2px solid var(--gy2);border-radius:5px;padding:6px 8px;font-size:13px;font-family:var(--ff);width:100%;transition:border-color .15s,background .15s}
+.med-input{border:2px solid var(--gy2);border-radius:5px;padding:6px 8px;font-size:13px;font-family:var(--ff);width:100%;background:var(--gy1);transition:border-color .15s,background .15s}
 .med-input.ok{border-color:var(--g);background:var(--gl);color:#005a2c;font-weight:700}
 .med-input.bad{border-color:var(--r);background:var(--rl);color:#8a0020;font-weight:700}
 .med-grid{display:grid;grid-template-columns:1fr;gap:8px}
 .med-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .med-row label{flex:1;min-width:120px;font-size:13px;font-weight:700;color:var(--b)}
-.med-row .med-limits{font-size:11px;color:var(--gy3);min-width:90px}
+.med-row .med-limits{font-size:11px;font-weight:700;color:var(--b);background:var(--bl);padding:2px 7px;border-radius:3px;min-width:90px;text-align:center}
 .med-row .med-input{flex:0 0 110px}
 .med-status{font-size:11px;font-weight:700;min-width:60px}
 
@@ -301,10 +301,27 @@ input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-
 .aph-med-fields{display:flex;flex-wrap:wrap;gap:8px 10px}
 .aph-med-f{flex:0 1 160px;display:flex;flex-direction:column}
 .aph-med-f>label{font-size:10px;font-weight:700;color:var(--gy4);margin-bottom:3px}
-.aph-med-f .lim{font-weight:400;color:var(--gy3);text-transform:none}
-.aph-med-f input{border:1px solid var(--gy2);border-radius:5px;padding:7px 8px;font-size:13px;font-family:var(--ff)}
+.aph-med-f .lim{font-weight:700;color:var(--b);text-transform:none;background:var(--bl);padding:1px 6px;border-radius:3px;margin-left:2px;display:inline-block}
+.aph-med-f input{border:1px solid var(--gy2);border-radius:5px;padding:7px 8px;font-size:13px;font-family:var(--ff);background:var(--gy1)}
 .aph-med-f input.ok{border-color:var(--g);background:#f0faf4}
 .aph-med-f input.bad{border-color:var(--r);background:#fdf0f2}
+
+/* Destaque de todos os inputs/selects da área de apontamentos (Novo apontamento) */
+#page-apontar input:not([type="checkbox"]):not([type="radio"]):not(.ok):not(.bad),
+#page-apontar select{
+  background:var(--gy1);
+  transition:background .15s,border-color .15s;
+}
+#page-apontar input:not([type="checkbox"]):not([type="radio"]):not(.ok):not(.bad):focus,
+#page-apontar select:focus{
+  background:var(--white);
+  outline:none;
+  border-color:var(--b);
+}
+#page-apontar input[readonly],
+#page-apontar select[disabled]{
+  background:var(--gy2);
+}
 .apc{background:var(--white);border:var(--border);border-radius:var(--rad);padding:0;overflow:hidden;border-left:4px solid var(--b)}
 .apc-hd{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;cursor:pointer;gap:8px}
 .apc-hora{font-size:16px;font-weight:800;color:var(--b)}
@@ -2162,8 +2179,9 @@ function onPC(){
   document.getElementById('ap-grid-dia').style.display=isHora?'none':'block';
   if(isHora){
     // Sempre reinicia as linhas ao trocar processo para evitar que apontamentos
-    // de processos diferentes sejam gravados com o processo errado
-    linhasHora=HORAS_PADRAO.map(([hi,hf])=>buildLinhaHora(hi,hf));
+    // de processos diferentes sejam gravados com o processo errado.
+    // Começa apenas com 1 card de horário; o usuário adiciona mais com "+ Adicionar linha".
+    linhasHora=[buildLinhaHora(HORAS_PADRAO[0][0],HORAS_PADRAO[0][1])];
     renderLinhasHora();
   } else {
     // dia: meta vem travada do cadastro do processo (não editável no apontamento)
@@ -2288,7 +2306,8 @@ function limparGrid(){
   linhasHora=[];
   const p=getProcessoAtual();
   if(p&&p.tipo==='hora'){
-    linhasHora=HORAS_PADRAO.map(([hi,hf])=>buildLinhaHora(hi,hf));
+    // Ao limpar, volta a ter apenas 1 card de horário
+    linhasHora=[buildLinhaHora(HORAS_PADRAO[0][0],HORAS_PADRAO[0][1])];
     renderLinhasHora();
   }
   ['ap-dia-qtd','ap-dia-obs'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
