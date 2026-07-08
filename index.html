@@ -152,7 +152,7 @@ input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-
 /* Modal de edição */
 .modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;align-items:center;justify-content:center}
 .modal-bg.on{display:flex}
-.modal{background:var(--white);border-radius:var(--rad);padding:18px 20px;width:min(480px,96vw);max-height:90vh;overflow-y:auto;box-shadow:0 8px 32px rgba(0,0,0,.18)}
+.modal{background:var(--white);border-radius:var(--rad);padding:18px 20px;width:min(505px,96vw);max-height:90vh;overflow-y:auto;box-shadow:0 8px 32px rgba(0,0,0,.18)}
 .modal-hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
 .modal-tt{font-size:13px;font-weight:700;color:var(--b)}
 .modal-cl{background:none;border:none;cursor:pointer;font-size:18px;color:var(--gy3);line-height:1;padding:0 2px}
@@ -1476,6 +1476,20 @@ if(sbClient){
 }
 const SYNC_TABLE='app_state';
 const CLIENT_ID='c'+Math.random().toString(36).slice(2)+Date.now();
+// Selo de build: some sempre que este arquivo for republicado. Serve pra confirmar,
+// em segundos, se o navegador está mesmo rodando a versão nova (e não uma cópia
+// em cache do host/CDN) — clique no indicador "☁" no canto da tela pra ver.
+const APP_BUILD='2026-07-08-realtime-diag-3-fix-apontar-list';
+// Guarda o updated_at mais recente já aplicado de cada chave, para o polling de
+// segurança saber o que já está atualizado e não reprocessar/piscar a tela à toa.
+const _syncMeta={};
+let _syncChannel=null;   // canal Realtime ativo (evita assinar duplicado ao relogar)
+let _pollTimer=null;     // intervalo do polling de segurança
+let _pollBusy=false;
+let _realtimeStatus='não iniciado';
+let _lastPollAt=null;
+let _lastPollFound=0;
+let _pollCount=0;
 
 const DATA_GETTERS={
   colaboradores:()=>colaboradores, processos:()=>processos, metas:()=>metas,
@@ -1495,20 +1509,45 @@ function setSyncStatus(txt,cor){
   if(!el){
     el=document.createElement('div');
     el.id='sync-status';
-    el.style.cssText='position:fixed;bottom:10px;right:10px;z-index:9999;font-size:11px;font-weight:700;padding:5px 10px;border-radius:20px;box-shadow:0 2px 8px rgba(0,0,0,.15);font-family:var(--ff, sans-serif);transition:opacity .3s';
+    el.style.cssText='position:fixed;bottom:10px;right:10px;z-index:9999;font-size:11px;font-weight:700;padding:5px 10px;border-radius:20px;box-shadow:0 2px 8px rgba(0,0,0,.15);font-family:var(--ff, sans-serif);transition:opacity .3s;cursor:pointer';
+    el.title='Clique para ver diagnóstico de sincronização';
+    el.onclick=mostrarDiagnosticoSync;
     document.body.appendChild(el);
   }
   el.textContent=txt;
   el.style.background=cor;
   el.style.color='#fff';
+  mostrarSeloVersao();
+}
+function mostrarSeloVersao(){
+  if(document.getElementById('app-build-tag'))return;
+  const v=document.createElement('div');
+  v.id='app-build-tag';
+  v.textContent='build: '+APP_BUILD;
+  v.style.cssText='position:fixed;bottom:10px;left:10px;z-index:9999;font-size:10px;color:#999;background:rgba(255,255,255,.85);padding:2px 6px;border-radius:4px;font-family:monospace;pointer-events:none';
+  document.body.appendChild(v);
+}
+function mostrarDiagnosticoSync(){
+  const linhas=[
+    'Build do app: '+APP_BUILD,
+    'ID deste cliente: '+CLIENT_ID,
+    'Canal Realtime: '+_realtimeStatus,
+    'Polling ativo: '+(_pollTimer?'sim (a cada 15s)':'não'),
+    'Última verificação (poll): '+(_lastPollAt?_lastPollAt.toLocaleTimeString('pt-BR'):'ainda não rodou'),
+    'Total de polls executados: '+_pollCount,
+    'Registros atualizados no último poll: '+_lastPollFound,
+    'Chaves conhecidas (updated_at): '+JSON.stringify(_syncMeta,null,1)
+  ];
+  alert(linhas.join('\n'));
 }
 
 async function syncKey(key){
   if(!sbClient)return;
+  const ts=new Date().toISOString();
   try{
-    const {error}=await sbClient.from(SYNC_TABLE).upsert({key,data:DATA_GETTERS[key](),origin:CLIENT_ID,updated_at:new Date().toISOString()});
+    const {error}=await sbClient.from(SYNC_TABLE).upsert({key,data:DATA_GETTERS[key](),origin:CLIENT_ID,updated_at:ts});
     if(error){console.warn('Erro ao salvar '+key+':',error.message);setSyncStatus('⚠ Erro ao sincronizar','#c8102e');}
-    else setSyncStatus('☁ Sincronizado','#008542');
+    else{_syncMeta[key]=ts;setSyncStatus('☁ Sincronizado','#008542');}
   }catch(e){console.warn('Erro de rede ao salvar '+key+':',e);setSyncStatus('⚠ Sem conexão','#c8102e');}
 }
 
@@ -1520,9 +1559,9 @@ async function carregarTudoDoSupabase(){
   if(!sbClient){alert('Não foi possível carregar o Supabase (biblioteca não encontrada). Verifique sua conexão.');return false;}
   setSyncStatus('☁ Carregando...','#f5a800');
   try{
-    const {data,error}=await sbClient.from(SYNC_TABLE).select('key,data');
+    const {data,error}=await sbClient.from(SYNC_TABLE).select('key,data,updated_at');
     if(error)throw error;
-    const map={};(data||[]).forEach(r=>map[r.key]=r.data);
+    const map={};(data||[]).forEach(r=>{map[r.key]=r.data;_syncMeta[r.key]=r.updated_at;});
     Object.keys(DATA_SETTERS).forEach(k=>DATA_SETTERS[k](map[k]));
     setSyncStatus('☁ Sincronizado','#008542');
     return true;
@@ -1535,28 +1574,90 @@ async function carregarTudoDoSupabase(){
 }
 
 let _currentPage='dash';
-function aplicarDadosRemotos(key,data){
+function aplicarDadosRemotos(key,data,updatedAt){
   if(DATA_SETTERS[key])DATA_SETTERS[key](data);
+  if(updatedAt)_syncMeta[key]=updatedAt;
   rerenderizarPaginaAtual(key);
 }
 function rerenderizarPaginaAtual(key){
   const dispatch={dash:rDash,historico:iHist,metas:rMetas,tendencia:iTend,relatorio:gerarRel,cadastro:rLists,ferramentas:rFerramentas,esterilizacao:rEster};
   // Evita interromper o usuário enquanto ele está preenchendo o formulário de apontamento
   if(_currentPage&&dispatch[_currentPage])dispatch[_currentPage]();
+  // Na tela de Apontar, o formulário em si não é tocado, mas a listinha de
+  // "apontamentos de hoje" (só leitura) é atualizada — é nela que o
+  // administrador costuma ficar de olho esperando o lançamento de outra pessoa.
+  if(_currentPage==='apontar'&&key==='apontamentos'){try{rApTbl();}catch(e){console.warn('[sync] falha ao atualizar lista de apontamentos:',e);}}
   if(document.getElementById('page-usuarios')?.classList.contains('on')&&typeof rUsuarios==='function')rUsuarios();
   if(key==='processos'||key==='colaboradores'){try{iAp();}catch(e){}}
 }
 function iniciarRealtime(){
-  if(!sbClient)return;
-  sbClient.channel('app_state_sync')
+  if(!sbClient||_syncChannel)return; // evita assinar duplicado se já houver um canal ativo (ex: relogin)
+  console.log('[sync] assinando canal Realtime app_state_sync...');
+  _syncChannel=sbClient.channel('app_state_sync')
     .on('postgres_changes',{event:'*',schema:'public',table:SYNC_TABLE},payload=>{
       const row=payload.new||payload.old;
+      console.log('[sync] evento realtime recebido:',row&&row.key,row);
       if(!row||row.origin===CLIENT_ID)return;
-      aplicarDadosRemotos(row.key,row.data);
+      aplicarDadosRemotos(row.key,row.data,row.updated_at);
     })
     .subscribe(status=>{
-      if(status==='SUBSCRIBED')setSyncStatus('☁ Ao vivo','#008542');
+      _realtimeStatus=status;
+      console.log('[sync] status do canal Realtime:',status);
+      if(status==='SUBSCRIBED'){
+        setSyncStatus('☁ Ao vivo','#008542');
+        pollSyncState(); // ao (re)conectar, garante que nada ficou pra trás enquanto estava offline
+      }else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED'){
+        // A conexão em tempo real caiu (comum após o PC/celular dormir, trocar de rede,
+        // ou o navegador suspender a aba). Sem isso o app parece "não atualizar na hora"
+        // até alguém dar F5. Aqui religamos sozinho e o polling abaixo cobre o intervalo.
+        setSyncStatus('⚠ Reconectando...','#f5a800');
+        if(sbClient&&_syncChannel){sbClient.removeChannel(_syncChannel);_syncChannel=null;}
+        setTimeout(iniciarRealtime,3000);
+      }
     });
+}
+
+// ── Polling de segurança ──
+// O Realtime do Supabase é a via rápida, mas pode falhar silenciosamente (rede
+// instável, aba em segundo plano, RLS, etc). Este polling garante que, no pior
+// caso, qualquer apontamento feito por outro usuário/dispositivo chega em até
+// ~15s — e roda mesmo se o canal Realtime nunca chegar a conectar.
+async function pollSyncState(){
+  if(!sbClient||_pollBusy)return;
+  _pollBusy=true;
+  try{
+    const {data,error}=await sbClient.from(SYNC_TABLE).select('key,data,updated_at,origin');
+    if(error)throw error;
+    _pollCount++;_lastPollAt=new Date();_lastPollFound=0;
+    console.log('[sync] poll #'+_pollCount+' — linhas recebidas do banco:',(data||[]).map(r=>({key:r.key,updated_at:r.updated_at,origin:r.origin})));
+    (data||[]).forEach(row=>{
+      if(!row||row.origin===CLIENT_ID)return;
+      const conhecido=_syncMeta[row.key];
+      if(!conhecido||new Date(row.updated_at)>new Date(conhecido)){
+        console.log('[sync] poll aplicando atualização mais nova para',row.key,'(era',conhecido,', agora',row.updated_at,')');
+        _lastPollFound++;
+        aplicarDadosRemotos(row.key,row.data,row.updated_at);
+      }
+    });
+  }catch(e){
+    console.warn('[sync] Falha no polling de sincronização:',e);
+    setSyncStatus('⚠ Erro no polling','#c8102e');
+  }finally{
+    _pollBusy=false;
+  }
+}
+function iniciarPollingSync(){
+  if(_pollTimer)return;
+  console.log('[sync] polling de segurança iniciado (a cada 5s) — build',APP_BUILD);
+  _pollTimer=setInterval(pollSyncState,5000);
+  // Ao voltar para a aba ou reconectar à internet, sincroniza na hora em vez de
+  // esperar o próximo ciclo do intervalo.
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pollSyncState();});
+  window.addEventListener('online',pollSyncState);
+}
+function pararSyncTempoReal(){
+  if(_syncChannel){sbClient.removeChannel(_syncChannel);_syncChannel=null;}
+  if(_pollTimer){clearInterval(_pollTimer);_pollTimer=null;}
 }
 
 // ── Migração: substituir colaboradores Artur e João pelo setor Usinagem ──
@@ -4296,6 +4397,7 @@ async function carregarDadosEEntrar(){
   entrarNoApp();
   iniciarRealtime();
   iniciarRealtimeProfiles();
+  iniciarPollingSync();
 }
 
 function entrarNoApp(){
@@ -4310,6 +4412,7 @@ function entrarNoApp(){
 async function logout(){
   if(!confirm('Deseja sair do sistema?'))return;
   if(_profilesChannel){sbClient.removeChannel(_profilesChannel);_profilesChannel=null;}
+  pararSyncTempoReal();
   await sbClient.auth.signOut();
   usuarioAtual=null;
   ['login-user','login-pass'].forEach(id=>document.getElementById(id).value='');
@@ -4557,4 +4660,5 @@ async function iniciarApp(){
   cardifyTables();
   await initAuth();
 }
+mostrarSeloVersao();
 iniciarApp();</script>
