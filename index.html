@@ -1763,10 +1763,10 @@ function dc(k){if(window[k]){window[k].destroy();window[k]=null;}}
 const chartOpts=(extra={})=>({responsive:true,maintainAspectRatio:false,clip:false,layout:{padding:{top:26,right:10,bottom:4,left:4}},plugins:{legend:{display:false},datalabels:{}},scales:{x:{ticks:{font:{size:11}},grid:{display:false}},y:{ticks:{font:{size:11}},grid:{color:'rgba(0,0,0,0.04)'}}}, ...extra});
 
 // Helper: datalabels para barras — sempre acima da coluna
-const dlBar=(color='#003087',fmt=v=>v!=null&&v!==0?v.toLocaleString('pt-BR'):'')=>({
+const dlBar=(color='#003087',fmt=v=>v!=null&&v!==0?v.toLocaleString('pt-BR'):'',fontSize=10)=>({
   display:ctx=>{const v=ctx.dataset.data[ctx.dataIndex];return v!=null&&v!==0;},
   anchor:'end',align:'top',offset:2,clamp:false,
-  color,font:{size:10,weight:'700'},
+  color,font:{size:fontSize,weight:'700'},
   formatter:fmt
 });
 // Helper: datalabels para barras com fundo (valor dentro/acima)
@@ -2881,10 +2881,13 @@ function buildMetaTempo(ap){
     let d=new Date(de+'T00:00:00'),guard=0;
     const fim=new Date(ate+'T00:00:00');
     while(d<=fim&&guard<400){
-      const iso=d.toISOString().split('T')[0];
-      chaves.push(iso);
-      const[,mm,dd]=iso.split('-');
-      rotulos.push(dd+'/'+mm);
+      const dow=d.getDay();
+      if(dow!==0&&dow!==6){ // pula sábado (6) e domingo (0) — o gráfico só mostra dias úteis
+        const iso=d.toISOString().split('T')[0];
+        chaves.push(iso);
+        const[,mm,dd]=iso.split('-');
+        rotulos.push(dd+'/'+mm);
+      }
       d.setDate(d.getDate()+1);guard++;
     }
     if(titEl)titEl.textContent='Meta vs Produção — por dia';
@@ -2914,11 +2917,14 @@ function buildMetaTempo(ap){
   };
 
   const datasets=[];
+  // Com muitos processos (logo, muitas barras por período), o rótulo precisa ficar menor
+  // para não encavalar em cima da barra/rótulo vizinho.
+  const fonteRotulo=procs.length>4?8:procs.length>2?9:10;
   procs.forEach((proc,pi)=>{
     const cor=corDe(pi);
     const dadosProc=mapa[proc]||{};
-    datasets.push({label:proc+' — Produzido',backgroundColor:cor,borderRadius:2,data:chaves.map(k=>(dadosProc[k]||{}).qtd||0)});
-    datasets.push({label:proc+' — Meta',backgroundColor:comAlpha(cor,0.32),borderRadius:2,data:chaves.map(k=>(dadosProc[k]||{}).meta||0)});
+    datasets.push({label:proc+' — Produzido',backgroundColor:cor,borderRadius:2,data:chaves.map(k=>(dadosProc[k]||{}).qtd||0),datalabels:dlBar(cor,undefined,fonteRotulo)});
+    datasets.push({label:proc+' — Meta',backgroundColor:comAlpha(cor,0.32),borderRadius:2,data:chaves.map(k=>(dadosProc[k]||{}).meta||0),datalabels:dlBar(cor,undefined,fonteRotulo)});
   });
 
   if(legEl)legEl.innerHTML=procs.map((proc,pi)=>{
@@ -2930,7 +2936,7 @@ function buildMetaTempo(ap){
   window._cmt=new Chart(canvas,{
     type:'bar',
     data:{labels:rotulos,datasets},
-    options:{...chartOpts(),plugins:{legend:{display:false},datalabels:{display:false}},
+    options:{...chartOpts(),plugins:{legend:{display:false},datalabels:{}},
       scales:{x:{ticks:{font:{size:10}},grid:{display:false}},y:{ticks:{font:{size:11}},grid:{color:'rgba(0,0,0,0.04)'}}}}
   });
 }
@@ -4475,9 +4481,13 @@ function expandChart(canvasId, title, legendId){
   if(newCfg.data&&newCfg.data.datasets){
     newCfg.data.datasets.forEach(ds=>{
       if(ds.datalabels&&ds.datalabels.display!==false){
-        // Já tinha datalabels com display ativo — só aumentar fonte e garantir align top
+        // Já tinha datalabels com display ativo — aumentar fonte proporcionalmente,
+        // sem exceder 13px, para respeitar reduções feitas quando há muitas barras
+        // (ex.: gráfico "Meta vs Produção por período" com vários processos), o que
+        // evita que os números fiquem encavalados no modal.
         if(!ds.datalabels.font)ds.datalabels.font={};
-        ds.datalabels.font.size=13;
+        const fonteOriginal=ds.datalabels.font.size||10;
+        ds.datalabels.font.size=Math.min(13,Math.round(fonteOriginal*1.2));
         ds.datalabels.font.weight='700';
         // Garantir align top para barras verticais
         if(!ds.type||ds.type==='bar'){
