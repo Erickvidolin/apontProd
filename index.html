@@ -337,6 +337,22 @@ input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-
 .apc-field input,.apc-field select{width:100%;border:1px solid var(--gy2);border-radius:5px;padding:9px 10px;font-size:14px;font-family:var(--ff);background:var(--white)}
 .apc-med-title{font-size:13px;font-weight:700;color:var(--b);margin-top:14px;padding-top:10px;border-top:1px dashed var(--gy2)}
 
+/* ── Grade de status por hora (6h-19h) ── */
+#ap-grade-horas{margin-top:10px;padding:10px 12px;background:var(--gy1);border-radius:6px}
+.gh-title{font-size:11px;font-weight:800;color:var(--b);text-transform:uppercase;letter-spacing:.3px;margin-bottom:8px}
+.gh-grid{display:flex;flex-wrap:wrap;gap:5px}
+.gh-chip{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:48px;padding:5px 4px;border-radius:5px;font-size:10px;font-weight:700;border:1px solid transparent;cursor:default;line-height:1.3}
+.gh-h{font-size:10px}
+.gh-s{font-size:12px;margin-top:1px}
+.gh-feito{background:#f0faf4;border-color:var(--g);color:var(--g)}
+.gh-pendente{background:#fdf0f2;border-color:var(--r);color:var(--r)}
+.gh-rascunho{background:var(--bl);border-color:var(--b);color:var(--b)}
+.gh-parcial{background:var(--yl);border-color:var(--y);color:var(--y)}
+.gh-semprod{background:var(--white);border-color:var(--gy2);color:var(--gy3)}
+.gh-legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:10px;color:var(--gy4)}
+.gh-legend span{display:flex;align-items:center;gap:4px}
+.gh-dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+
 /* Cards de "Apontamentos de hoje" (mobile) */
 .ah-cards{display:none}
 .ah-card{background:var(--white);border:var(--border);border-radius:var(--rad);padding:12px 14px;border-left:4px solid var(--b)}
@@ -618,6 +634,21 @@ input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-
     <div class="ct" style="font-size:13px;margin-bottom:10px">Progresso de meta — por processo</div>
     <div class="meta-gauges" id="meta-gauges"><div style="color:var(--gy3);font-size:11px;padding:8px 0">Sem dados no período.</div></div>
   </div>
+  <div class="card card-expandable" style="margin-bottom:10px" onclick="expandChart('ch-meta-tempo','Meta vs Produção — por período','leg-meta-tempo')">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+      <div class="ct" id="meta-tempo-titulo" style="margin-bottom:0">Meta vs Produção — por período</div>
+      <div onclick="event.stopPropagation()" style="flex:0 0 auto">
+        <select id="mt-proc-filtro" onclick="event.stopPropagation()" onchange="event.stopPropagation();onMtProcFiltro(this)" style="font-size:11px;padding:4px 7px;border:1px solid var(--gy2);border-radius:4px;font-family:var(--ff);color:var(--gy4);background:var(--white)">
+          <option value="">Todos os processos</option>
+        </select>
+      </div>
+    </div>
+    <div class="cleg" id="leg-meta-tempo" style="margin-top:8px"></div>
+    <div style="position:relative;height:220px"><canvas id="ch-meta-tempo" role="img" aria-label="Meta vs produção por período, por processo"></canvas></div>
+    <div id="meta-tempo-empty" style="display:none;text-align:center;padding:24px;color:var(--gy3);font-size:12px">
+      Sem dados no período para exibir a comparação por processo.
+    </div>
+  </div>
   <div class="crow">
     <div class="card card-expandable" onclick="expandChart('ch-bar','Produção vs meta — por processo','leg-bar')">
       <div class="ct">Produção vs meta — por processo</div>
@@ -668,7 +699,7 @@ input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-
     <div class="fg2" style="margin-bottom:12px">
       <div class="fg"><label>Setor</label><select id="ap-col"></select></div>
       <div class="fg"><label>Processo</label><select id="ap-proc" onchange="onPC()"></select></div>
-      <div class="fg"><label>Data</label><input type="date" id="ap-dt" onchange="rApTbl()"></div>
+      <div class="fg"><label>Data</label><input type="date" id="ap-dt" onchange="rApTbl();renderGradeHoras()"></div>
       <div class="fg" id="ap-tipo-info" style="justify-content:flex-end;align-items:flex-end">
         <div id="ap-tipo-badge" style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:6px;background:var(--bl);color:var(--b);font-size:11px;font-weight:700"></div>
       </div>
@@ -687,6 +718,7 @@ input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-
         <span>Meta total: <b id="ap-meta-total-h" style="color:var(--g)">0</b></span>
         <span>Eficiência: <b id="ap-ef-h" style="color:var(--b)">—</b></span>
       </div>
+      <div id="ap-grade-horas"></div>
     </div>
 
     <!-- LINHA ÚNICA (aparece para tipo=dia) -->
@@ -1261,9 +1293,9 @@ input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-
       <div class="fg"><label>Setor</label><select id="ea-col"></select></div>
       <div class="fg"><label>Processo</label><select id="ea-proc" onchange="onEAPC()"></select></div>
       <div class="fg"><label>Data</label><input type="date" id="ea-dt"></div>
-      <div class="fg"><label>Hora</label><input type="time" id="ea-hr"></div>
+      <div class="fg"><label>Hora</label><input type="text" inputmode="numeric" maxlength="5" placeholder="--:--" id="ea-hr" class="time-mask"></div>
       <div class="fg" id="ea-hg" style="display:none"><label>Hora início → fim</label>
-        <div style="display:flex;gap:6px"><input type="time" id="ea-hi" style="flex:1"><input type="time" id="ea-hf" style="flex:1"></div>
+        <div style="display:flex;gap:6px"><input type="text" inputmode="numeric" maxlength="5" placeholder="--:--" id="ea-hi" class="time-mask" style="flex:1"><input type="text" inputmode="numeric" maxlength="5" placeholder="--:--" id="ea-hf" class="time-mask" style="flex:1"></div>
       </div>
       <div class="fg"><label id="ea-ql">Quantidade produzida</label><input type="number" id="ea-qtd" min="0" placeholder="0" oninput="calcEA()"></div>
       <div class="fg"><label id="ea-ml">Meta do período</label><input type="number" id="ea-meta" min="0" placeholder="0" oninput="calcEA()"></div>
@@ -1710,6 +1742,18 @@ const now=()=>new Date();
 const nowStr=()=>now().toISOString().split('T')[0];
 
 const ef=a=>a.meta>0?Math.round(a.qtd/a.meta*100):0;
+// Horário de início real do período do apontamento — para ordenar a sequência de horas corretamente.
+// Não usa a.ts (que é o instante em que foi salvo/gerado) porque um apontamento pode ser salvo fora de
+// ordem (ex.: registrar às 15h um período das 10h-11h), e os registros automáticos de "sem produção"
+// usam o fim do bloco como ts. Para tipo 'hora' usa o início do campo periodo (ex.: "10:00–11:00" → "10:00");
+// para tipo 'dia' (sem horário próprio) usa a hora do ts como está.
+const apHoraIni=a=>{
+  if(a.tipo==='hora'&&a.periodo){
+    const hi=(a.periodo.split('–')[0]||'').trim();
+    if(hi)return hi;
+  }
+  return (a.ts||'').split(' ')[1]||'00:00';
+};
 const st=e=>e>=100?'Atingido':e>=80?'Alerta':'Abaixo';
 const bc=e=>e>=100?'bg':e>=80?'by':'br';
 const ec=e=>e>=100?G:e>=80?Y:R;
@@ -1767,7 +1811,7 @@ function getDashFilter(){
   else{const d=new Date(now());d.setDate(d.getDate()-(parseInt(per)-1));de=d.toISOString().split('T')[0];ate=hoje;}
   document.getElementById('d-de-wrap').style.display=per==='custom'?'block':'none';
   document.getElementById('d-ate-wrap').style.display=per==='custom'?'block':'none';
-  return apontamentos.filter(a=>{
+  const resultado=apontamentos.filter(a=>{
     const dt=a.ts.split(' ')[0];
     if(de&&dt<de)return false;
     if(ate&&dt>ate)return false;
@@ -1775,6 +1819,8 @@ function getDashFilter(){
     if(fColab&&a.colab!==fColab)return false;
     return true;
   });
+  resultado._de=de;resultado._ate=ate;resultado._per=per;
+  return resultado;
 }
 function populateDashSelects(){
   const sel=document.getElementById('d-proc');const sc=document.getElementById('d-colab');
@@ -1811,6 +1857,7 @@ function rDash(){
     <div class="kc"><div class="kl">Setores</div><div class="kv">${colaboradores.length}</div><div class="ks">cadastrados</div></div>
     <div class="kc g"><div class="kl">Processos</div><div class="kv g">${processos.length}</div><div class="ks">ativos</div></div>`;
   buildMetaGauges(ap);
+  buildMetaTempo(ap);
 
   const pn=[...new Set(ap.map(a=>a.proc))];
   const pq=pn.map(p=>ap.filter(a=>a.proc===p).reduce((s,a)=>s+a.qtd,0));
@@ -1850,6 +1897,78 @@ function horasEntre(hi,hf){
   const[fh,fm]=hf.split(':').map(Number);
   const mins=(fh*60+fm)-(hh*60+hm);
   return mins>0?mins/60:0;
+}
+// Hora "cheia" (bucket) a que um horário pertence — ex: 06:30 e 06:00 pertencem ao bucket 6 (06:00–07:00)
+function bucketHourOf(hi){
+  if(!hi)return null;
+  const h=parseInt(String(hi).split(':')[0],10);
+  return isNaN(h)?null:h;
+}
+// O apontamento sugere por padrão a próxima hora cheia após o início, mas o horário de fim
+// pode ser ajustado livremente (ex.: 06:00–06:30) — o controle de continuidade é feito em minutos, não por hora fechada.
+function calcHfFromHi(hi){
+  const h=bucketHourOf(hi);
+  if(h===null)return '';
+  return String(Math.min(h+1,23)).padStart(2,'0')+':00';
+}
+// Converte "HH:MM" em minutos desde 00:00 (null se inválido)
+function toMin(t){
+  if(!t)return null;
+  const partes=String(t).split(':');
+  const h=parseInt(partes[0],10),m=parseInt(partes[1],10);
+  if(isNaN(h)||isNaN(m))return null;
+  return h*60+m;
+}
+// Converte minutos desde 00:00 de volta para "HH:MM"
+function fromMin(m){
+  const h=Math.floor(m/60),mm=m%60;
+  return String(h).padStart(2,'0')+':'+String(mm).padStart(2,'0');
+}
+// ── Máscara de digitação para campos de horário (substitui o <input type="time"> nativo) ──
+// O input nativo type="time" tem um comportamento que atrapalha a digitação: ao digitar "1" ele
+// já assume "01" e, dependendo do timing, não deixa completar "11" com o segundo dígito. Por isso
+// os campos de horário do apontamento usam <input type="text"> puro com esta máscara em JS, que
+// dá controle total sobre a digitação (sem depender de o usuário digitar rápido o suficiente).
+function normalizeTimeStr(v){
+  const digits=(v||'').replace(/\D/g,'').slice(0,4);
+  if(!digits)return '';
+  let hh=digits.slice(0,2),mm=digits.slice(2,4);
+  if(hh.length===1)hh='0'+hh;
+  if(!mm)mm='00';else if(mm.length===1)mm=mm+'0';
+  const hn=Math.min(parseInt(hh,10)||0,23);
+  const mn=Math.min(parseInt(mm,10)||0,59);
+  return String(hn).padStart(2,'0')+':'+String(mn).padStart(2,'0');
+}
+function attachTimeMask(el){
+  if(!el||el.dataset.timeMaskBound)return;
+  el.dataset.timeMaskBound='1';
+  el.setAttribute('maxlength','5');
+  el.addEventListener('input',function(){
+    const digits=this.value.replace(/\D/g,'').slice(0,4);
+    this.value=digits.length>2?digits.slice(0,2)+':'+digits.slice(2):digits;
+  });
+  el.addEventListener('blur',function(){
+    this.value=normalizeTimeStr(this.value);
+  });
+}
+// Mescla uma lista de intervalos [ini,fim] (minutos) sobrepostos ou encostados numa lista ordenada sem sobreposição
+function mesclarIntervalos(intervalos){
+  const ordenados=intervalos.filter(iv=>iv&&iv[0]!=null&&iv[1]!=null&&iv[1]>iv[0]).map(iv=>[iv[0],iv[1]]).sort((a,b)=>a[0]-b[0]);
+  const out=[];
+  for(const iv of ordenados){
+    if(out.length&&iv[0]<=out[out.length-1][1]){
+      out[out.length-1][1]=Math.max(out[out.length-1][1],iv[1]);
+    }else{
+      out.push(iv);
+    }
+  }
+  return out;
+}
+// Minutos cobertos por uma lista de intervalos dentro da janela [ini,fim)
+function minutosCobertosEm(intervalos,ini,fim){
+  let s=0;
+  intervalos.forEach(([a,b])=>{s+=Math.max(0,Math.min(b,fim)-Math.max(a,ini));});
+  return s;
 }
 function optsProb(){return '<option value="">— Nenhum —</option>'+problemas.map(p=>`<option value="${p.nome}">${p.nome}</option>`).join('');}
 function optsMaq(){return '<option value="">— Nenhuma —</option>'+maquinas.map(m=>`<option value="${m.nome}">${m.nome}</option>`).join('');}
@@ -1960,7 +2079,7 @@ function renderLinhasHora(){
       </div>`;}).join('');
     return `<div class="aph" id="linha-h-${i}">
       <div class="aph-top">
-        <div class="aph-hora"><input type="time" data-lh="${i}" data-campo="hi" value="${l.hi}" class="aph-time"><span style="color:var(--gy3)">→</span><input type="time" data-lh="${i}" data-campo="hf" value="${l.hf}" class="aph-time"></div>
+        <div class="aph-hora"><input type="text" inputmode="numeric" maxlength="5" placeholder="--:--" data-lh="${i}" data-campo="hi" value="${l.hi}" class="aph-time time-mask" title="Horário de início"><span style="color:var(--gy3)">→</span><input type="text" inputmode="numeric" maxlength="5" placeholder="--:--" data-lh="${i}" data-campo="hf" value="${l.hf}" class="aph-time time-mask" title="Horário de fim (sugerido automaticamente, mas pode ajustar)"></div>
         <div class="aph-meta">Meta <b class="td-meta">${metaLinha||'—'}</b> · Efic. <b class="td-ef" style="color:${efCor}">${efTxt}</b></div>
         <button class="btn sm rd" data-lh-del="${i}" title="Remover linha">✕</button>
       </div>
@@ -1982,8 +2101,9 @@ function renderLinhasHora(){
     </div>`;
   }).join('');
   // Bind — sem re-render a cada tecla
+  cont.querySelectorAll('.time-mask').forEach(el=>attachTimeMask(el));
   cont.querySelectorAll('[data-lh]').forEach(el=>{
-    const ev=el.tagName==='SELECT'||el.type==='time'?'change':'input';
+    const ev=el.tagName==='SELECT'||el.type==='time'||el.classList.contains('time-mask')?'change':'input';
     el.addEventListener(ev,function(){
       const idx=parseInt(this.dataset.lh);
       if(!linhasHora[idx])return;
@@ -1996,7 +2116,16 @@ function renderLinhasHora(){
         return;
       }
       const campo=this.dataset.campo;
+      if(campo==='hi'||campo==='hf'){this.value=normalizeTimeStr(this.value);}
       linhasHora[idx][campo]=this.value;
+      if(campo==='hi'){
+        // Sugere o fim na próxima hora cheia, mas o usuário pode ajustar manualmente
+        // (o processo pode terminar antes, ex: 6:10, 6:30, 6:55...)
+        linhasHora[idx].hf=calcHfFromHi(this.value);
+        renderLinhasHora();
+        renderGradeHoras();
+        return;
+      }
       if(campo==='ferr'){
         const tr=document.getElementById('linha-h-'+idx);
         const gtSel=tr?tr.querySelector('[data-campo="gt"]'):null;
@@ -2007,10 +2136,11 @@ function renderLinhasHora(){
       }
       updateLinhaEfCell(idx);
       atualizaResumoHora();
+      if(campo==='qtd')renderGradeHoras();
     });
   });
   cont.querySelectorAll('[data-lh-del]').forEach(btn=>{
-    btn.addEventListener('click',function(){linhasHora.splice(parseInt(this.dataset.lhDel),1);renderLinhasHora();});
+    btn.addEventListener('click',function(){linhasHora.splice(parseInt(this.dataset.lhDel),1);renderLinhasHora();renderGradeHoras();});
   });
   atualizaResumoHora();
 }
@@ -2166,7 +2296,7 @@ function apcBodyHtml(i){
   }
   return `
     <div class="apc-field"><label>Período (início → fim)</label>
-      <div style="display:flex;gap:8px"><input type="time" data-apc="${i}" data-apc-campo="hi" value="${l.hi}" style="flex:1"><input type="time" data-apc="${i}" data-apc-campo="hf" value="${l.hf}" style="flex:1"></div>
+      <div style="display:flex;gap:8px"><input type="text" inputmode="numeric" maxlength="5" placeholder="--:--" data-apc="${i}" data-apc-campo="hi" value="${l.hi}" class="time-mask" style="flex:1"><input type="text" inputmode="numeric" maxlength="5" placeholder="--:--" data-apc="${i}" data-apc-campo="hf" value="${l.hf}" class="time-mask" style="flex:1"></div>
     </div>
     <div class="apc-field"><label>Quantidade produzida</label><input type="number" min="0" data-apc="${i}" data-apc-campo="qtd" value="${l.qtd}" placeholder="0"></div>
     <div class="apc-field"><label>Problema</label><select data-apc="${i}" data-apc-campo="prob">${probSel}</select>${extrasParadaHtml(l,i)}</div>
@@ -2194,11 +2324,13 @@ function toggleApc(i){
 function bindApcInputs(i){
   const card=document.getElementById('apc-'+i);
   if(!card)return;
+  card.querySelectorAll('.time-mask').forEach(el=>attachTimeMask(el));
   card.querySelectorAll('[data-apc-campo]').forEach(el=>{
-    const ev=el.tagName==='SELECT'||el.type==='time'?'change':'input';
+    const ev=el.tagName==='SELECT'||el.type==='time'||el.classList.contains('time-mask')?'change':'input';
     el.addEventListener(ev,function(){
       const idx=parseInt(this.dataset.apc);
       const campo=this.dataset.apcCampo;
+      if((campo==='hi'||campo==='hf')){this.value=normalizeTimeStr(this.value);}
       if(linhasHora[idx])linhasHora[idx][campo]=this.value;
       // ferramenta -> habilita giro/troca
       if(campo==='ferr'){
@@ -2253,19 +2385,162 @@ function updateLinhaHora(i,campo,val){
 function removLinhaHora(i){
   linhasHora.splice(i,1);
   renderLinhasHora();
+  renderGradeHoras();
 }
 function addLinhaHora(){
-  // determina próximo horário disponível
+  // determina próximo horário disponível: continua exatamente de onde a linha anterior terminou
+  // (ex.: se a última linha foi 06:00–06:30, a próxima sugestão é 06:30, não a próxima hora cheia)
   const last=linhasHora[linhasHora.length-1];
-  let hi='06:00',hf='07:00';
-  if(last){
-    hi=last.hf;
-    const[h,m]=hi.split(':').map(Number);
-    const tot=(h*60+m)+60;
-    hf=String(Math.floor(tot/60)).padStart(2,'0')+':'+String(tot%60).padStart(2,'0');
+  let hi='',hf='';
+  if(last&&last.hi){
+    const finMin=toMin(last.hf)!=null?toMin(last.hf):(toMin(last.hi)!=null?toMin(last.hi)+60:null);
+    if(finMin!=null&&finMin<24*60){hi=fromMin(finMin);hf=calcHfFromHi(hi);}
   }
   linhasHora.push(buildLinhaHora(hi,hf));
   renderLinhasHora();
+  renderGradeHoras();
+}
+// ── Grade de status por hora (6h às 19h, com tolerância de até 1h30 após as 19h para hora-extra) ──
+// ── Gera automaticamente apontamentos "Sem produção" para as horas antes do início
+//    e (quando o expediente já pode ser considerado encerrado) depois do último apontamento real ──
+function criarApontamentoSemProducao(p,dtSel,h,comMeta){
+  const hi=String(h).padStart(2,'0')+':00',hf=String(h+1).padStart(2,'0')+':00';
+  // comMeta=true → dia útil inteiro sem nenhum apontamento: entra com a meta cheia da hora,
+  // para que o dia conte como 0% de meta atingida nos cálculos (em vez de ser ignorado).
+  // Sem comMeta (lacuna pontual antes/depois do expediente real) → meta 0, não penaliza os indicadores.
+  let metaHora=0;
+  if(comMeta){
+    const mv=typeof metaVigentePara==='function'?metaVigentePara(p.cod,dtSel):null;
+    metaHora=mv?mv.val:(p.meta||0);
+  }
+  apontamentos.push({
+    ts:dtSel+' '+hf,colab:'Sistema (sem produção)',proc:p.nome,cod:p.cod,
+    periodo:hi+'–'+hf,qtd:0,meta:metaHora,metaBase:p.meta,durHoras:1,tipo:'hora',
+    obs:comMeta?'Gerado automaticamente — nenhum apontamento registrado neste dia útil (0% da meta atingida).':'Gerado automaticamente — nenhum apontamento registrado neste período.',
+    parada:'Sem produção',paradas:['Sem produção'],classif:'',refugo:0,problemas:[],
+    maquina:'',ferramenta:'',girotroca:'',trocas:[],medicoes:[],
+    unidade:p.unidade,semProducao:true
+  });
+}
+function autoPreencherSemProducao(p,dtSel){
+  if(!p||p.tipo!=='hora')return false;
+  const hoje=nowStr();
+  const ehHoje=dtSel===hoje;
+  const ehFutura=dtSel>hoje;
+  if(ehFutura)return false; // dia futuro: nunca fechar/inferir horários antecipadamente
+  const FIM_EXPEDIENTE=19; // último horário de expediente é das 18h às 19h
+  const salvas=apontamentos.filter(a=>a.tipo==='hora'&&a.cod===p.cod&&a.ts.startsWith(dtSel));
+  const intervalosReais=salvas.filter(a=>!a.semProducao).map(a=>{const[ai,af]=(a.periodo||'').split('–');return[toMin(ai),toMin(af)];}).filter(iv=>iv[0]!=null&&iv[1]!=null);
+  const horasJaRegistradas=new Set(salvas.map(a=>bucketHourOf((a.periodo||'').split('–')[0])).filter(h=>h!==null));
+  let mudou=false;
+  if(!intervalosReais.length){
+    // Nenhum apontamento real neste dia. Só é definitivo quando o expediente já pode ser
+    // considerado encerrado: dia passado = com certeza encerrado; hoje = só depois das 19h
+    // (horários futuros de hoje, antes das 19h, ainda não devem ser marcados como "sem produção").
+    const jornadaEncerrada=!ehHoje||new Date().getHours()>=FIM_EXPEDIENTE;
+    if(!jornadaEncerrada)return false;
+    // Dia útil sem nenhum apontamento registrado: gera o expediente inteiro (6h–19h) como
+    // "sem produção" já contando a meta cheia, para que o dia conte como 0% da meta atingida
+    // nos indicadores/relatórios, em vez de simplesmente ser ignorado.
+    for(let h=6;h<FIM_EXPEDIENTE;h++){
+      if(!horasJaRegistradas.has(h)){criarApontamentoSemProducao(p,dtSel,h,true);horasJaRegistradas.add(h);mudou=true;}
+    }
+    if(mudou)salvar();
+    return mudou;
+  }
+  const inicioMin=Math.min(...intervalosReais.map(iv=>iv[0]));
+  const fimMin=Math.max(...intervalosReais.map(iv=>iv[1]));
+  const inicioHora=Math.floor(inicioMin/60);
+  const horaUltimaAtividade=Math.floor((fimMin-1)/60);
+  // Só considera a última hora "fechada" quando o fim bate certinho na hora cheia; se sobrou fração
+  // (ex.: terminou às 06:30), essa hora ainda depende de um apontamento do usuário para ser completada
+  // e não deve ser preenchida automaticamente como "sem produção".
+  const ultimaHoraCompleta=fimMin%60===0?(fimMin/60-1):horaUltimaAtividade-1;
+  // Antes do início: já é definitivo assim que o primeiro apontamento do dia existe
+  for(let h=6;h<inicioHora;h++){
+    if(!horasJaRegistradas.has(h)){criarApontamentoSemProducao(p,dtSel,h);horasJaRegistradas.add(h);mudou=true;}
+  }
+  // Depois do último: só quando o expediente já pode ser considerado encerrado
+  // (data passada = com certeza encerrado; hoje = só depois que o relógio passar das 19h,
+  // ou do fim estendido em caso de hora-extra além das 19h)
+  let fimJornada=FIM_EXPEDIENTE;
+  if(horaUltimaAtividade+1>fimJornada)fimJornada=Math.min(horaUltimaAtividade+1,20);
+  const jornadaEncerrada=!ehHoje||new Date().getHours()>=fimJornada;
+  if(jornadaEncerrada){
+    for(let h=ultimaHoraCompleta+1;h<fimJornada;h++){
+      if(!horasJaRegistradas.has(h)){criarApontamentoSemProducao(p,dtSel,h);horasJaRegistradas.add(h);mudou=true;}
+    }
+  }
+  if(mudou)salvar();
+  return mudou;
+}
+function renderGradeHoras(){
+  const cont=document.getElementById('ap-grade-horas');
+  if(!cont)return;
+  const p=getProcessoAtual();
+  if(!p||p.tipo!=='hora'){cont.innerHTML='';return;}
+  const dtEl=document.getElementById('ap-dt');
+  const dtSel=(dtEl&&dtEl.value)||nowStr();
+  if(autoPreencherSemProducao(p,dtSel)){rApTbl();return;} // rApTbl já chama renderGradeHoras() de novo ao final
+  // Apontamentos já salvos deste processo, no dia selecionado — convertidos para intervalos em minutos
+  const salvas=apontamentos.filter(a=>a.tipo==='hora'&&a.cod===p.cod&&a.ts.startsWith(dtSel));
+  const reais=[],semProd=[];
+  salvas.forEach(a=>{
+    const[ai,af]=(a.periodo||'').split('–');
+    const ini=toMin(ai),fim=toMin(af);
+    if(ini==null||fim==null)return;
+    (a.semProducao?semProd:reais).push({ini,fim,qtd:a.qtd,unidade:a.unidade});
+  });
+  const cobertosReais=mesclarIntervalos(reais.map(r=>[r.ini,r.fim]));
+  const cobertosTotal=mesclarIntervalos([...reais,...semProd].map(r=>[r.ini,r.fim]));
+  // Linhas preenchidas no formulário mas ainda não salvas
+  const rascunhoIv=[];
+  linhasHora.forEach(l=>{
+    if(l.hi&&parseFloat(l.qtd)>0){
+      const ini=toMin(l.hi);
+      const fim=toMin(l.hf)!=null?toMin(l.hf):(ini!=null?ini+60:null);
+      if(ini!=null&&fim!=null)rascunhoIv.push([ini,fim]);
+    }
+  });
+  const cobertosRascunho=mesclarIntervalos(rascunhoIv);
+  const pontos=[...reais.map(r=>r.ini),...reais.map(r=>r.fim),...semProd.map(r=>r.ini),...semProd.map(r=>r.fim),...rascunhoIv.flat()];
+  const inicio=pontos.length?Math.floor(Math.min(...pontos)/60):null;
+  const ultimo=pontos.length?Math.floor((Math.max(...pontos)-1)/60):null;
+  // Grade padrão vai até 19h; se a produção avançou além das 19h (hora-extra), estende até ~1h30 depois (até as 20h)
+  let fimGrade=19;
+  if(ultimo!==null&&ultimo+1>fimGrade)fimGrade=Math.min(ultimo+1,20);
+  const rotuloStatus={feito:'✓',parcial:'…',pendente:'!',rascunho:'…',semprod:'—'};
+  const tituloStatus={pendente:'Falta apontar este período',rascunho:'Preenchido no formulário (ainda não salvo)',semprod:'Sem produção'};
+  const chips=[];
+  for(let h=6;h<fimGrade;h++){
+    const hIni=h*60,hFim=hIni+60;
+    const rotulo=String(h).padStart(2,'0')+'–'+String(h+1).padStart(2,'0');
+    let status,titulo;
+    const minReais=minutosCobertosEm(cobertosReais,hIni,hFim);
+    const minTotal=minutosCobertosEm(cobertosTotal,hIni,hFim);
+    const minRascunho=minutosCobertosEm(cobertosRascunho,hIni,hFim);
+    if(inicio===null||h<inicio){status='semprod';titulo=tituloStatus.semprod;}
+    else if(minReais>=60){
+      const nesta=reais.filter(r=>r.ini<hFim&&r.fim>hIni);
+      const qtdTotal=nesta.reduce((s,r)=>s+(parseFloat(r.qtd)||0),0);
+      const unid=(nesta[0]||{}).unidade||'un';
+      status='feito';titulo=nesta.length===1?`Apontado — ${qtdTotal.toLocaleString('pt-BR')} ${unid}`:`Apontado — ${qtdTotal.toLocaleString('pt-BR')} ${unid} (${nesta.length} registros)`;
+    }else if(minTotal>=60){status='semprod';titulo=tituloStatus.semprod;}
+    else if(minReais>0){status='parcial';titulo=`Apontado parcialmente — faltam ${60-minReais} min desta hora`;}
+    else if(minRascunho>0){status='rascunho';titulo=tituloStatus.rascunho;}
+    else if(h<=ultimo){status='pendente';titulo=tituloStatus.pendente;}
+    else{status='semprod';titulo=tituloStatus.semprod;}
+    chips.push(`<div class="gh-chip gh-${status}" title="${titulo}"><span class="gh-h">${rotulo}</span><span class="gh-s">${rotuloStatus[status]}</span></div>`);
+  }
+  cont.innerHTML=`<div class="gh-title">Status por hora (06h–${String(fimGrade).padStart(2,'0')}h)</div>
+    <div class="gh-grid">${chips.join('')}</div>
+    <div class="gh-legend">
+      <span><i class="gh-dot" style="background:var(--g)"></i> Apontado</span>
+      <span><i class="gh-dot" style="background:var(--y)"></i> Parcial</span>
+      <span><i class="gh-dot" style="background:var(--r)"></i> Falta apontar</span>
+      <span><i class="gh-dot" style="background:var(--b)"></i> No formulário</span>
+      <span><i class="gh-dot" style="background:var(--gy3)"></i> Sem produção</span>
+    </div>`;
 }
 function atualizaResumoHora(){
   const p=getProcessoAtual();
@@ -2303,8 +2578,8 @@ function onPC(){
   if(isHora){
     // Sempre reinicia as linhas ao trocar processo para evitar que apontamentos
     // de processos diferentes sejam gravados com o processo errado.
-    // Começa apenas com 1 card de horário; o usuário adiciona mais com "+ Adicionar linha".
-    linhasHora=[buildLinhaHora(HORAS_PADRAO[0][0],HORAS_PADRAO[0][1])];
+    // Começa apenas com 1 card de horário, vazio (sem hora pré-preenchida); o usuário adiciona mais com "+ Adicionar linha".
+    linhasHora=[buildLinhaHora('','')];
     renderLinhasHora();
   } else {
     // dia: meta vem travada do cadastro do processo (não editável no apontamento)
@@ -2314,6 +2589,7 @@ function onPC(){
     populateDiaSelects();
     calcDiaEf();
   }
+  renderGradeHoras();
 }
 
 function populateDiaSelects(){
@@ -2374,8 +2650,70 @@ function salvarApGrid(){
   let salvou=0;
 
   if(p.tipo==='hora'){
-    const linhasValidas=linhasHora.filter(l=>parseFloat(l.qtd)>0);
+    // Uma linha é válida se tiver quantidade > 0, ou quantidade 0 com um motivo de parada selecionado
+    // (0 sem motivo continua sendo ignorado, igual a uma linha em branco).
+    const linhaTemMotivo=l=>(l.problemas||[]).some(g=>g.prob);
+    const linhasValidas=linhasHora.filter(l=>{
+      const q=parseFloat(l.qtd);
+      if(q>0)return true;
+      if(q===0&&linhaTemMotivo(l))return true;
+      return false;
+    });
     if(!linhasValidas.length){showMsg('ap-msg','Preencha ao menos uma quantidade!',false);return;}
+    // Horário de início e de fim são obrigatórios em toda linha com quantidade preenchida,
+    // e o fim precisa ser depois do início (permite apontar frações de hora, ex.: 06:00–06:30)
+    for(const l of linhasValidas){
+      l.hi=normalizeTimeStr(l.hi);l.hf=normalizeTimeStr(l.hf);
+      if(!l.hi||!l.hf){showMsg('ap-msg','Preencha o horário de início e de fim em todas as linhas antes de salvar!',false);return;}
+      if(toMin(l.hf)<=toMin(l.hi)){showMsg('ap-msg',`O horário de fim precisa ser depois do início na linha ${l.hi}–${l.hf}.`,false);return;}
+    }
+    // Trava 1: o período não pode se sobrepor a um apontamento real já salvo para o mesmo processo/dia
+    // (exceção: se o período coincide com um registro automático "sem produção", ele é substituído pelo apontamento real)
+    const semProducaoSalvas=[];
+    const intervalosReaisSalvos=[];
+    apontamentos.forEach((a,i)=>{
+      if(a.tipo==='hora'&&a.cod===p.cod&&a.ts.startsWith(dtSel)){
+        const[ai,af]=(a.periodo||'').split('–');
+        const ini=toMin(ai),fim=toMin(af);
+        if(ini==null||fim==null)return;
+        if(a.semProducao)semProducaoSalvas.push({i,ini,fim});
+        else intervalosReaisSalvos.push([ini,fim]);
+      }
+    });
+    const intervalosBatch=[];
+    const idxRemover=[];
+    for(const l of linhasValidas){
+      const ini=toMin(l.hi),fim=toMin(l.hf);
+      const sobrepoeSalvo=intervalosReaisSalvos.some(([si,sf])=>ini<sf&&si<fim);
+      if(sobrepoeSalvo){
+        showMsg('ap-msg',`O período das ${l.hi} às ${l.hf} sobrepõe um apontamento já salvo hoje para este processo. Cada período só pode ser apontado uma vez.`,false);
+        return;
+      }
+      const sobrepoeBatch=intervalosBatch.some(([bi,bf])=>ini<bf&&bi<fim);
+      if(sobrepoeBatch){
+        showMsg('ap-msg',`Há duas linhas com horários sobrepostos (${l.hi}–${l.hf}). Remova a duplicidade antes de salvar.`,false);
+        return;
+      }
+      semProducaoSalvas.forEach(sp=>{if(ini<sp.fim&&sp.ini<fim)idxRemover.push(sp.i);});
+      intervalosBatch.push([ini,fim]);
+    }
+    // Remove os registros automáticos "sem produção" que estão sendo substituídos por apontamento real
+    [...new Set(idxRemover)].sort((a,b)=>b-a).forEach(i=>apontamentos.splice(i,1));
+    // Trava 2: apontamento obrigatório período a período — não pode haver "buracos" de tempo entre os
+    // períodos já registrados (horas/frações marcadas como sem produção também contam como preenchidas, não são um buraco).
+    // Ex.: se só das 06:00 às 06:30 foi apontado, ainda faltam 30 min da hora das 6 às 7 — a próxima linha
+    // precisa começar às 06:30 (ou em qualquer minuto quebrado equivalente) para não deixar buraco.
+    const intervalosComRegistro=apontamentos
+      .filter(a=>a.tipo==='hora'&&a.cod===p.cod&&a.ts.startsWith(dtSel))
+      .map(a=>{const[ai,af]=(a.periodo||'').split('–');return[toMin(ai),toMin(af)];})
+      .filter(iv=>iv[0]!=null&&iv[1]!=null);
+    const todosIntervalos=mesclarIntervalos([...intervalosComRegistro,...intervalosBatch]);
+    for(let i=1;i<todosIntervalos.length;i++){
+      if(todosIntervalos[i][0]>todosIntervalos[i-1][1]){
+        showMsg('ap-msg',`O apontamento é obrigatório período a período, sem buracos. Falta apontar o período das ${fromMin(todosIntervalos[i-1][1])} às ${fromMin(todosIntervalos[i][0])} antes de registrar um horário mais tarde.`,false);
+        return;
+      }
+    }
     linhasValidas.forEach(l=>{
       const dur=horasEntre(l.hi,l.hf);
       const metaLinha=dur>0?Math.round(p.meta*dur*100)/100:p.meta;
@@ -2398,12 +2736,15 @@ function salvarApGrid(){
       salvou++;
     });
   } else {
-    const q=parseFloat(document.getElementById('ap-dia-qtd')?.value)||0;
+    const qRaw=document.getElementById('ap-dia-qtd')?.value;
+    const q=parseFloat(qRaw)||0;
     const m=p.meta||0;
-    if(!q){showMsg('ap-msg','Preencha a quantidade!',false);return;}
+    const probDia=document.getElementById('ap-dia-prob')?.value||'';
+    const temMotivoDia=!!(probDia||apDiaParadasExtra.some(Boolean));
+    if(qRaw===''||qRaw===undefined||qRaw===null){showMsg('ap-msg','Preencha a quantidade!',false);return;}
+    if(q===0&&!temMotivoDia){showMsg('ap-msg','Quantidade 0 só é permitida quando um motivo de parada é selecionado.',false);return;}
     if(!m){showMsg('ap-msg','Este processo não tem meta cadastrada. Defina a meta no cadastro do processo.',false);return;}
     const ferrDia=document.getElementById('ap-dia-ferr')?.value||'';
-    const probDia=document.getElementById('ap-dia-prob')?.value||'';
     const paradas=[probDia,...apDiaParadasExtra].filter(Boolean);
     const trocas=[{ferramenta:ferrDia,girotroca:ferrDia?(document.getElementById('ap-dia-gt')?.value||''):''},...apDiaTrocasExtra.map(t=>({ferramenta:t.ferr||'',girotroca:t.ferr?(t.gt||''):''}))].filter(t=>t.ferramenta||t.girotroca);
     apontamentos.push({
@@ -2429,10 +2770,11 @@ function limparGrid(){
   linhasHora=[];
   const p=getProcessoAtual();
   if(p&&p.tipo==='hora'){
-    // Ao limpar, volta a ter apenas 1 card de horário
-    linhasHora=[buildLinhaHora(HORAS_PADRAO[0][0],HORAS_PADRAO[0][1])];
+    // Ao limpar, volta a ter apenas 1 card de horário, vazio
+    linhasHora=[buildLinhaHora('','')];
     renderLinhasHora();
   }
+  renderGradeHoras();
   ['ap-dia-qtd','ap-dia-obs'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
   ['ap-dia-prob','ap-dia-maq','ap-dia-ferr','ap-dia-classif','ap-dia-refugo'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
   apDiaParadasExtra=[];apDiaTrocasExtra=[];renderDiaParadasExtra();renderDiaTrocasExtra();toggleGtDia();
@@ -2483,6 +2825,121 @@ function buildMetaGauges(ap){
   }).join('');
 }
 
+// ── Meta vs Produção ao longo do tempo, por processo ──
+// Sem filtro de período ("Todos"): agrupa por mês (todos os meses com dados).
+// Com filtro de período ativo (dia/semana/mês/personalizado): agrupa por dia, dentro do período selecionado.
+function buildMetaTempo(ap){
+  const canvas=document.getElementById('ch-meta-tempo');
+  if(!canvas)return;
+  const empty=document.getElementById('meta-tempo-empty');
+  const legEl=document.getElementById('leg-meta-tempo');
+  const titEl=document.getElementById('meta-tempo-titulo');
+
+  // Filtro de processo próprio deste gráfico — só tem efeito quando o filtro de
+  // Processo da página principal do Dashboard estiver em "Todos". Se já houver um
+  // processo selecionado lá em cima, ele manda em tudo e este filtro fica desativado.
+  const fProcPrincipal=document.getElementById('d-proc')?.value||'';
+  const selFiltro=document.getElementById('mt-proc-filtro');
+  if(selFiltro){
+    if(fProcPrincipal){
+      selFiltro.disabled=true;
+      selFiltro.value='';
+      mtProcFiltro='';
+      selFiltro.title='Desativado: já há um processo selecionado no filtro principal do Dashboard.';
+    }else{
+      selFiltro.disabled=false;
+      selFiltro.title='Filtrar somente este gráfico por um processo (não afeta os demais indicadores)';
+      const todosProcs=[...new Set(ap.map(a=>a.proc))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+      if(mtProcFiltro&&!todosProcs.includes(mtProcFiltro))mtProcFiltro='';
+      selFiltro.innerHTML='<option value="">Todos os processos</option>'+todosProcs.map(p=>`<option value="${p}"${p===mtProcFiltro?' selected':''}>${p}</option>`).join('');
+    }
+  }
+  const apGraf=(!fProcPrincipal&&mtProcFiltro)?ap.filter(a=>a.proc===mtProcFiltro):ap;
+  if(apGraf!==ap){apGraf._per=ap._per;apGraf._de=ap._de;apGraf._ate=ap._ate;}
+
+  const procs=[...new Set(apGraf.map(a=>a.proc))];
+  if(!procs.length){
+    dc('_cmt');canvas.style.display='none';
+    if(empty)empty.style.display='block';
+    if(legEl)legEl.innerHTML='';
+    return;
+  }
+  canvas.style.display='block';
+  if(empty)empty.style.display='none';
+
+  const porMes=(apGraf._per||'todos')==='todos';
+  let chaves=[],rotulos=[];
+  if(porMes){
+    chaves=[...new Set(apGraf.map(a=>a.ts.slice(0,7)))].sort();
+    const MESES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+    rotulos=chaves.map(m=>{const[y,mm]=m.split('-');return MESES[parseInt(mm,10)-1]+'/'+y.slice(2);});
+    if(titEl)titEl.textContent='Meta vs Produção — por mês';
+  }else{
+    const tsOrdenados=apGraf.map(a=>a.ts.split(' ')[0]).sort();
+    const de=apGraf._de||tsOrdenados[0]||nowStr();
+    const ate=apGraf._ate||tsOrdenados[tsOrdenados.length-1]||nowStr();
+    let d=new Date(de+'T00:00:00'),guard=0;
+    const fim=new Date(ate+'T00:00:00');
+    while(d<=fim&&guard<400){
+      const iso=d.toISOString().split('T')[0];
+      chaves.push(iso);
+      const[,mm,dd]=iso.split('-');
+      rotulos.push(dd+'/'+mm);
+      d.setDate(d.getDate()+1);guard++;
+    }
+    if(titEl)titEl.textContent='Meta vs Produção — por dia';
+  }
+  if(!chaves.length){
+    dc('_cmt');canvas.style.display='none';
+    if(empty)empty.style.display='block';
+    return;
+  }
+  const chaveDe=a=>porMes?a.ts.slice(0,7):a.ts.split(' ')[0];
+
+  // Agrega qtd/meta por processo x período numa passada só
+  const mapa={};
+  apGraf.forEach(a=>{
+    const k=chaveDe(a);
+    if(!mapa[a.proc])mapa[a.proc]={};
+    if(!mapa[a.proc][k])mapa[a.proc][k]={qtd:0,meta:0};
+    mapa[a.proc][k].qtd+=a.qtd;
+    mapa[a.proc][k].meta+=a.meta;
+  });
+
+  const PALETA=['#003087','#008542','#c8102e','#f5a800','#7c3aed','#0891b2','#db2777','#65a30d','#ea580c','#334155'];
+  const corDe=pi=>PALETA[pi%PALETA.length];
+  const comAlpha=(hex,alpha)=>{
+    const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);
+    return `rgba(${r},${g},${b},${alpha})`;
+  };
+
+  const datasets=[];
+  procs.forEach((proc,pi)=>{
+    const cor=corDe(pi);
+    const dadosProc=mapa[proc]||{};
+    datasets.push({label:proc+' — Produzido',backgroundColor:cor,borderRadius:2,data:chaves.map(k=>(dadosProc[k]||{}).qtd||0)});
+    datasets.push({label:proc+' — Meta',backgroundColor:comAlpha(cor,0.32),borderRadius:2,data:chaves.map(k=>(dadosProc[k]||{}).meta||0)});
+  });
+
+  if(legEl)legEl.innerHTML=procs.map((proc,pi)=>{
+    const cor=corDe(pi);
+    return `<span><span class="dot" style="background:${cor}"></span>${proc} — Produzido</span><span><span class="dot" style="background:${comAlpha(cor,0.32)}"></span>${proc} — Meta</span>`;
+  }).join('');
+
+  dc('_cmt');
+  window._cmt=new Chart(canvas,{
+    type:'bar',
+    data:{labels:rotulos,datasets},
+    options:{...chartOpts(),plugins:{legend:{display:false},datalabels:{display:false}},
+      scales:{x:{ticks:{font:{size:10}},grid:{display:false}},y:{ticks:{font:{size:11}},grid:{color:'rgba(0,0,0,0.04)'}}}}
+  });
+}
+let mtProcFiltro='';
+function onMtProcFiltro(sel){
+  mtProcFiltro=sel.value;
+  rDash();
+}
+
 // Arc gauge: half-circle path length = PI*r = PI*46 ≈ 144.51
 const ARC_LEN=144.51;
 function setArc(arcId,qtdId,unitId,missId,q,m,unidade){
@@ -2526,7 +2983,7 @@ function setArc(arcId,qtdId,unitId,missId,q,m,unidade){
     missEl.textContent='Faltou '+falta+'% para a meta';missEl.setAttribute('class','arc-miss');
   }
 }
-let apTblSort={campo:'proc',dir:'asc'};
+let apTblSort={campo:'hora',dir:'asc'};
 function apTblSetSort(campo){
   if(apTblSort.campo===campo){apTblSort.dir=apTblSort.dir==='asc'?'desc':'asc';}
   else{apTblSort.campo=campo;apTblSort.dir=(campo==='hora')?'desc':'asc';}
@@ -2565,14 +3022,14 @@ function rApTbl(){
   let lista=(procFiltro?ap.filter(a=>a.proc===procFiltro):[...ap]);
   const dirM=apTblSort.dir==='asc'?1:-1;
   const cmp={
-    hora:(a,b)=>a.ts.localeCompare(b.ts),
+    hora:(a,b)=>apHoraIni(a).localeCompare(apHoraIni(b))||a.proc.localeCompare(b.proc,'pt-BR'),
     setor:(a,b)=>a.colab.localeCompare(b.colab,'pt-BR'),
-    proc:(a,b)=>a.proc.localeCompare(b.proc,'pt-BR')||a.ts.localeCompare(b.ts),
+    proc:(a,b)=>a.proc.localeCompare(b.proc,'pt-BR')||apHoraIni(a).localeCompare(apHoraIni(b)),
     periodo:(a,b)=>a.periodo.localeCompare(b.periodo,'pt-BR'),
     qtd:(a,b)=>a.qtd-b.qtd,
     meta:(a,b)=>a.meta-b.meta,
     ef:(a,b)=>ef(a)-ef(b)
-  }[apTblSort.campo]||((a,b)=>a.ts.localeCompare(b.ts));
+  }[apTblSort.campo]||((a,b)=>apHoraIni(a).localeCompare(apHoraIni(b))||a.proc.localeCompare(b.proc,'pt-BR'));
   lista.sort((a,b)=>dirM*cmp(a,b));
   ['hora','setor','proc','periodo','qtd','meta','ef'].forEach(c=>{
     const el=document.getElementById('ap-tbl-arr-'+c);
@@ -2580,12 +3037,39 @@ function rApTbl(){
   });
   const adm=!!(usuarioAtual&&usuarioAtual.nivel==='adm');
   // Tabela (desktop)
-  tb.innerHTML=lista.length?lista.map(a=>{const e=ef(a);const idx=apontamentos.indexOf(a);return`<tr><td>${a.ts.split(' ')[1]}</td><td>${a.colab}</td><td>${a.proc}</td><td>${a.periodo}</td><td>${a.qtd.toLocaleString('pt-BR')}</td><td>${a.meta.toLocaleString('pt-BR')}</td><td><b>${e}%</b></td><td><span class="bdg ${bc(e)}">${st(e)}</span>${a.classif?` <span class="bdg ${a.classif==='Refugo'?'br':'by'}">${a.classif}</span>`:''}${a.refugo?` <span class="bdg br" title="Peças refugadas">⚠ ${a.refugo}</span>`:''}</td><td style="white-space:nowrap"><button class="btn sm y" onclick="editAp(${idx})" title="Editar">✎</button>${adm?` <button class="btn sm rd" onclick="delAp(${idx})" title="Excluir">✕</button>`:''}</td></tr>`;}).join(''):`<tr><td colspan="9" style="text-align:center;color:var(--gy3);padding:1rem">Nenhum apontamento ${dtSel===hoje?'hoje':'nesta data'}.</td></tr>`;
+  tb.innerHTML=lista.length?lista.map(a=>{const e=ef(a);const idx=apontamentos.indexOf(a);
+    if(a.semProducao){
+      return `<tr style="color:var(--gy3)"><td>${a.ts.split(' ')[1]}</td><td>${a.colab}</td><td>${a.proc}</td><td>${a.periodo}</td><td>—</td><td>—</td><td>—</td><td><span class="bdg" style="background:var(--gy2);color:var(--gy4)">Sem produção</span></td><td style="white-space:nowrap"><button class="btn sm y" onclick="editAp(${idx})" title="Editar">✎</button>${adm?` <button class="btn sm rd" onclick="delAp(${idx})" title="Excluir">✕</button>`:''}</td></tr>`;
+    }
+    return`<tr><td>${a.ts.split(' ')[1]}</td><td>${a.colab}</td><td>${a.proc}</td><td>${a.periodo}</td><td>${a.qtd.toLocaleString('pt-BR')}</td><td>${a.meta.toLocaleString('pt-BR')}</td><td><b>${e}%</b></td><td><span class="bdg ${bc(e)}">${st(e)}</span>${a.classif?` <span class="bdg ${a.classif==='Refugo'?'br':'by'}">${a.classif}</span>`:''}${a.refugo?` <span class="bdg br" title="Peças refugadas">⚠ ${a.refugo}</span>`:''}</td><td style="white-space:nowrap"><button class="btn sm y" onclick="editAp(${idx})" title="Editar">✎</button>${adm?` <button class="btn sm rd" onclick="delAp(${idx})" title="Excluir">✕</button>`:''}</td></tr>`;}).join(''):`<tr><td colspan="9" style="text-align:center;color:var(--gy3);padding:1rem">Nenhum apontamento ${dtSel===hoje?'hoje':'nesta data'}.</td></tr>`;
   // Cards (mobile)
   const cardsEl=document.getElementById('ap-cards-hoje');
   if(cardsEl){
     cardsEl.innerHTML=lista.length?lista.map(a=>{
-      const e=ef(a);const idx=apontamentos.indexOf(a);const cor=ec(e);
+      const idx=apontamentos.indexOf(a);
+      if(a.semProducao){
+        return `<div class="ah-card" style="border-left-color:var(--gy3)">
+          <div class="ah-card-hd">
+            <div>
+              <div class="ah-card-proc">${a.proc}</div>
+              <div class="ah-card-setor">${a.colab}</div>
+            </div>
+            <div class="ah-card-hora">🕐 ${a.ts.split(' ')[1]}</div>
+          </div>
+          <div class="ah-card-grid">
+            <div class="ah-card-item"><span class="ah-card-lb">Período</span><span class="ah-card-vl">${a.periodo}</span></div>
+            <div class="ah-card-item"><span class="ah-card-lb">Status</span><span class="ah-card-vl" style="color:var(--gy3)">Sem produção</span></div>
+          </div>
+          <div class="ah-card-ft">
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="bdg" style="background:var(--gy2);color:var(--gy4)">Sem produção</span></div>
+            <div class="ah-card-acts">
+              <button class="btn sm y" onclick="editAp(${idx})" title="Editar">✎ Editar</button>
+              ${adm?`<button class="btn sm rd" onclick="delAp(${idx})" title="Excluir">✕</button>`:''}
+            </div>
+          </div>
+        </div>`;
+      }
+      const e=ef(a);const cor=ec(e);
       return `<div class="ah-card" style="border-left-color:${cor}">
         <div class="ah-card-hd">
           <div>
@@ -2610,6 +3094,7 @@ function rApTbl(){
       </div>`;
     }).join(''):`<div class="ah-empty">Nenhum apontamento ${dtSel===hoje?'hoje':'nesta data'}.</div>`;
   }
+  renderGradeHoras();
 }
 function delAp(i){
   if(usuarioAtual && usuarioAtual.nivel!=='adm'){alert('Você não tem permissão para excluir registros.');return;}
@@ -2638,7 +3123,11 @@ function filtrar(){
   document.getElementById('h-cnt').textContent=ap.length+' registros';
   const med2=ap.length?Math.round(ap.reduce((s,a)=>s+ef(a),0)/ap.length):0;
   document.getElementById('h-ef').textContent=ap.length?`Eficiência média: ${med2}%`:'';
-  document.getElementById('h-tbl').innerHTML=ap.length?[...ap].reverse().map(a=>{const e=ef(a);const idx=apontamentos.indexOf(a);const trs=trocasDe(a);const ferrCell=trs.length?trs.map(t=>`${t.ferr||''}${t.gt?` <span class="bdg ${t.gt==='Troca'?'by':t.gt==='Afiação'?'br':'bb'}">${t.gt}</span>`:''}`).join('<br>'):'<span style="color:var(--gy3)">—</span>';return`<tr><td>${a.ts}</td><td>${a.colab}</td><td>${a.proc}</td><td><span class="bdg ${a.tipo==='hora'?'bg':'bb'}">${a.tipo==='hora'?'Hora':'Dia'}</span></td><td>${a.periodo}</td><td>${a.qtd.toLocaleString('pt-BR')}</td><td>${a.meta.toLocaleString('pt-BR')}</td><td><b>${e}%</b></td><td>${a.obs||'—'}</td><td>${ferrCell}</td><td><span class="bdg ${bc(e)}">${st(e)}</span></td><td style="white-space:nowrap"><button class="btn sm y" onclick="editAp(${idx})" title="Editar">✎</button></td></tr>`;}).join(''):`<tr><td colspan="12" style="text-align:center;color:var(--gy3);padding:1rem">Nenhum registro encontrado.</td></tr>`;
+  document.getElementById('h-tbl').innerHTML=ap.length?[...ap].sort((a,b)=>{
+    const da=a.ts.split(' ')[0],db=b.ts.split(' ')[0];
+    if(da!==db)return db.localeCompare(da); // datas mais recentes primeiro
+    return apHoraIni(a).localeCompare(apHoraIni(b))||a.proc.localeCompare(b.proc,'pt-BR'); // dentro do dia, sequência real de horas
+  }).map(a=>{const e=ef(a);const idx=apontamentos.indexOf(a);const trs=trocasDe(a);const ferrCell=trs.length?trs.map(t=>`${t.ferr||''}${t.gt?` <span class="bdg ${t.gt==='Troca'?'by':t.gt==='Afiação'?'br':'bb'}">${t.gt}</span>`:''}`).join('<br>'):'<span style="color:var(--gy3)">—</span>';return`<tr><td>${a.ts}</td><td>${a.colab}</td><td>${a.proc}</td><td><span class="bdg ${a.tipo==='hora'?'bg':'bb'}">${a.tipo==='hora'?'Hora':'Dia'}</span></td><td>${a.periodo}</td><td>${a.qtd.toLocaleString('pt-BR')}</td><td>${a.meta.toLocaleString('pt-BR')}</td><td><b>${e}%</b></td><td>${a.obs||'—'}</td><td>${ferrCell}</td><td><span class="bdg ${bc(e)}">${st(e)}</span></td><td style="white-space:nowrap"><button class="btn sm y" onclick="editAp(${idx})" title="Editar">✎</button></td></tr>`;}).join(''):`<tr><td colspan="12" style="text-align:center;color:var(--gy3);padding:1rem">Nenhum registro encontrado.</td></tr>`;
 }
 function limF(){['f-col','f-proc','f-st','f-gt'].forEach(id=>document.getElementById(id).value='');['f-de','f-ate'].forEach(id=>document.getElementById(id).value='');filtrar();}
 
@@ -3356,6 +3845,7 @@ function editAp(i){
   const parts=a.ts.split(' ');
   document.getElementById('ea-dt').value=parts[0]||'';
   document.getElementById('ea-hr').value=parts[1]||'';
+  attachTimeMask(document.getElementById('ea-hr'));
   // Período (hora inicio-fim ou dia)
   if(a.tipo==='hora'){
     document.getElementById('ea-hg').style.display='block';
@@ -3365,6 +3855,7 @@ function editAp(i){
     // Adicionar listeners nas horas
     ['ea-hi','ea-hf'].forEach(id=>{
       const el=document.getElementById(id);
+      attachTimeMask(el);
       el.oninput=()=>calcMetaHoraEA();
     });
   } else {
@@ -3406,6 +3897,7 @@ function onEAPC(){
   if(isHora){
     ['ea-hi','ea-hf'].forEach(id=>{
       const el=document.getElementById(id);
+      attachTimeMask(el);
       el.oninput=()=>calcMetaHoraEA();
     });
     calcMetaHoraEA();
@@ -3452,17 +3944,21 @@ function calcEA(){
   setArc('ea-efb','ea-efv','ea-efu','ea-efs',q,m,unid);
 }
 function saveEditAp(){
-  const q=parseFloat(document.getElementById('ea-qtd').value)||0;
+  const qRawEA=document.getElementById('ea-qtd').value;
+  const q=parseFloat(qRawEA)||0;
   const m=parseFloat(document.getElementById('ea-meta').value)||0;
-  if(!q||!m){showMsg('msg-eap','Preencha quantidade e meta!',false);return;}
+  const motivoEA=document.getElementById('ea-parada')?.value||'';
+  if(qRawEA===''||qRawEA===undefined||qRawEA===null){showMsg('msg-eap','Preencha quantidade e meta!',false);return;}
+  if(q===0&&!motivoEA){showMsg('msg-eap','Quantidade 0 só é permitida quando um motivo de parada é selecionado.',false);return;}
+  if(!m){showMsg('msg-eap','Preencha quantidade e meta!',false);return;}
   const cod=document.getElementById('ea-proc').value;
   const p=processos.find(x=>x.cod===cod);
   const colabNome=document.getElementById('ea-col').value;
   const dt=document.getElementById('ea-dt').value;
-  const hr=document.getElementById('ea-hr').value;
+  const hr=normalizeTimeStr(document.getElementById('ea-hr').value);
   const tipo=p?p.tipo:apontamentos[editApIdx].tipo;
-  const hi=document.getElementById('ea-hi').value||'--';
-  const hf=document.getElementById('ea-hf').value||'--';
+  const hi=normalizeTimeStr(document.getElementById('ea-hi').value)||'--';
+  const hf=normalizeTimeStr(document.getElementById('ea-hf').value)||'--';
   const per=tipo==='hora'?hi+'–'+hf:'Dia';
   const dur=tipo==='hora'?horasEntre(hi,hf):0;
   const origAp=apontamentos[editApIdx];
