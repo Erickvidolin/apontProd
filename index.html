@@ -1608,6 +1608,14 @@ async function syncKey(key){
 function salvar(){
   Object.keys(DATA_GETTERS).forEach(syncKey);
 }
+// Sincroniza APENAS as chaves informadas, em vez de reenviar todos os 10 arrays.
+// Isso evita que uma cópia em memória desatualizada de um array (ex: apontamentos
+// de outro usuário que chegaram por Realtime enquanto esta aba não estava com foco)
+// seja re-gravada por cima de dados mais novos no Supabase quando o usuário só
+// mexeu em outro cadastro (ex: ferramentas). Ver diagnóstico em mostrarDiagnosticoSync().
+function syncKeys(...keys){
+  keys.forEach(syncKey);
+}
 
 async function carregarTudoDoSupabase(){
   if(!sbClient){alert('Não foi possível carregar o Supabase (biblioteca não encontrada). Verifique sua conexão.');return false;}
@@ -1734,7 +1742,7 @@ function migrarParaSetor(){
     colaboradores.push({nome:'Usinagem',mat:'SET-USI',setor:'Usinagem',turno:'Matutino',cargo:'',sit:'ativo'});
     alterou=true;
   }
-  if(alterou) salvar();
+  if(alterou) syncKeys('apontamentos','colaboradores');
 }
 
 function ri(n,m){return Math.round(n+Math.random()*(m-n));}
@@ -2445,7 +2453,7 @@ function autoPreencherSemProducao(p,dtSel){
     for(let h=6;h<FIM_EXPEDIENTE;h++){
       if(!horasJaRegistradas.has(h)){criarApontamentoSemProducao(p,dtSel,h,true);horasJaRegistradas.add(h);mudou=true;}
     }
-    if(mudou)salvar();
+    if(mudou)syncKeys('apontamentos');
     return mudou;
   }
   const inicioMin=Math.min(...intervalosReais.map(iv=>iv[0]));
@@ -2471,7 +2479,7 @@ function autoPreencherSemProducao(p,dtSel){
       if(!horasJaRegistradas.has(h)){criarApontamentoSemProducao(p,dtSel,h);horasJaRegistradas.add(h);mudou=true;}
     }
   }
-  if(mudou)salvar();
+  if(mudou)syncKeys('apontamentos');
   return mudou;
 }
 function renderGradeHoras(){
@@ -2763,7 +2771,7 @@ function salvarApGrid(){
     salvou=1;
   }
   showMsg('ap-msg',salvou+' apontamento(s) salvo(s)!',true);
-  salvar();limparGrid();rApTbl();
+  syncKeys('apontamentos');limparGrid();rApTbl();
 }
 
 function limparGrid(){
@@ -3105,7 +3113,7 @@ function rApTbl(){
 function delAp(i){
   if(usuarioAtual && usuarioAtual.nivel!=='adm'){alert('Você não tem permissão para excluir registros.');return;}
   if(!confirm('Excluir este apontamento?'))return;
-  apontamentos.splice(i,1);salvar();rApTbl();
+  apontamentos.splice(i,1);syncKeys('apontamentos');rApTbl();
 }
 
 function iHist(){
@@ -3181,7 +3189,7 @@ function delMeta(i){
   if(!confirm('Excluir esta meta? Os apontamentos já registrados dentro do período dela serão recalculados de acordo com as demais regras de vigência ativas (ou mantidos como estão, se nenhuma outra regra cobrir a data).'))return;
   metas.splice(i,1);
   const n=recalcularApontamentosMeta(m.proc);
-  salvar();rMetas();
+  syncKeys('metas','apontamentos','processos');rMetas();
   try{rDash();}catch(e){}
   try{iHist();}catch(e){}
   showMsg('m-msg',n>0?`Meta excluída! ${n} apontamento(s) recalculado(s).`:'Meta excluída!',true);
@@ -3195,7 +3203,7 @@ function salvarMeta(){
   if(afetados>0&&!confirm(`Esta meta passará a valer a partir de ${vig}.\n\nIsso vai recalcular ${afetados} apontamento(s) já registrado(s) dentro desse período (e de qualquer período posterior sem uma meta mais recente definida).\n\nDeseja continuar?`)){return;}
   metas.push({proc:cod,per,val,vig});
   const n=recalcularApontamentosMeta(cod);
-  salvar();rMetas();
+  syncKeys('metas','apontamentos','processos');rMetas();
   try{rDash();}catch(e){}
   try{iHist();}catch(e){}
   try{rLists();}catch(e){}
@@ -3251,7 +3259,7 @@ function savCol(){
   if(!n||!m){showMsg('msg-col','Preencha nome e código!',false);return;}
   colaboradores.push({nome:n,mat:m,setor:document.getElementById('cc-s').value.trim(),turno:document.getElementById('cc-t').value,cargo:document.getElementById('cc-c').value.trim(),sit:document.getElementById('cc-st').value});
   ['cc-n','cc-m','cc-s','cc-c'].forEach(id=>document.getElementById(id).value='');
-  showMsg('msg-col','Setor cadastrado!',true);salvar();rLists();
+  showMsg('msg-col','Setor cadastrado!',true);syncKeys('colaboradores');rLists();
 }
 // ── Áreas de medição (temporárias no formulário de cadastro de processo) ──
 let medicaoAreas=[];
@@ -3300,10 +3308,10 @@ function savProc(){
   // reset medição
   document.getElementById('cp-medicao').checked=false;
   medicaoAreas=[];renderMedicaoAreas();toggleMedicao();
-  showMsg('msg-proc','Processo cadastrado!',true);salvar();rLists();
+  showMsg('msg-proc','Processo cadastrado!',true);syncKeys('processos');rLists();
 }
-function delCol(i){if(confirm('Remover setor?')){colaboradores.splice(i,1);salvar();rLists();}}
-function delProc(i){if(confirm('Remover processo?')){processos.splice(i,1);salvar();rLists();}}
+function delCol(i){if(confirm('Remover setor?')){colaboradores.splice(i,1);syncKeys('colaboradores');rLists();}}
+function delProc(i){if(confirm('Remover processo?')){processos.splice(i,1);syncKeys('processos');rLists();}}
 
 // ── Edição de colaborador ──
 let editColIdx=-1;
@@ -3325,7 +3333,7 @@ function saveEditCol(){
   colaboradores[editColIdx]={nome:n,mat:m,setor:document.getElementById('ec-s').value.trim(),turno:document.getElementById('ec-t').value,cargo:document.getElementById('ec-c').value.trim(),sit:document.getElementById('ec-st').value};
   showMsg('msg-ecol','Salvo!',true);
   setTimeout(()=>closeModal('modal-col'),700);
-  salvar();rLists();
+  syncKeys('colaboradores');rLists();
 }
 
 // ── Edição de processo ──
@@ -3394,7 +3402,7 @@ function saveEditProc(){
   };
   showMsg('msg-eproc','Salvo!',true);
   setTimeout(()=>closeModal('modal-proc'),700);
-  salvar();rLists();
+  syncKeys('processos');rLists();
 }
 function onETR(){
   const v=document.querySelector('input[name="etp"]:checked').value;
@@ -3449,9 +3457,9 @@ function savProb(){
   if(!n){showMsg('msg-prob','Preencha a descrição!',false);return;}
   problemas.push({nome:n,cat:document.getElementById('cprob-cat').value,obs:document.getElementById('cprob-obs').value.trim()});
   ['cprob-n','cprob-obs'].forEach(id=>document.getElementById(id).value='');
-  showMsg('msg-prob','Problema cadastrado!',true);salvar();rLists();
+  showMsg('msg-prob','Problema cadastrado!',true);syncKeys('problemas');rLists();
 }
-function delProb(i){if(confirm('Remover problema?')){problemas.splice(i,1);salvar();rLists();}}
+function delProb(i){if(confirm('Remover problema?')){problemas.splice(i,1);syncKeys('problemas');rLists();}}
 
 // ── Máquinas ──
 function savMaq(){
@@ -3459,9 +3467,9 @@ function savMaq(){
   if(!n){showMsg('msg-maq','Preencha o nome!',false);return;}
   maquinas.push({nome:n,cod:document.getElementById('cmaq-c').value.trim(),setor:document.getElementById('cmaq-s').value.trim(),sit:document.getElementById('cmaq-st').value});
   ['cmaq-n','cmaq-c','cmaq-s'].forEach(id=>document.getElementById(id).value='');
-  showMsg('msg-maq','Máquina cadastrada!',true);salvar();rLists();
+  showMsg('msg-maq','Máquina cadastrada!',true);syncKeys('maquinas');rLists();
 }
-function delMaq(i){if(confirm('Remover máquina?')){maquinas.splice(i,1);salvar();rLists();}}
+function delMaq(i){if(confirm('Remover máquina?')){maquinas.splice(i,1);syncKeys('maquinas');rLists();}}
 
 // ── Ferramentas ──
 // ── Imagem de ferramenta (comprimida para miniatura) ──
@@ -3501,9 +3509,9 @@ function savFerr(){
   ferramentas.push({nome:n,cod:document.getElementById('cferr-c').value.trim(),tipo:document.getElementById('cferr-tp').value,sit:document.getElementById('cferr-st').value,img:imgFerrTmp.cferr||''});
   ['cferr-n','cferr-c'].forEach(id=>document.getElementById(id).value='');
   rmImgFerr('cferr');
-  showMsg('msg-ferr','Ferramenta cadastrada!',true);salvar();rLists();
+  showMsg('msg-ferr','Ferramenta cadastrada!',true);syncKeys('ferramentas');rLists();
 }
-function delFerr(i){if(confirm('Remover ferramenta?')){ferramentas.splice(i,1);salvar();rLists();}}
+function delFerr(i){if(confirm('Remover ferramenta?')){ferramentas.splice(i,1);syncKeys('ferramentas');rLists();}}
 let editFerrIdx=-1;
 function editFerr(i){
   editFerrIdx=i;const f=ferramentas[i];
@@ -3531,7 +3539,7 @@ function saveEditFerr(){
   }
   showMsg('msg-eferr','Salvo!',true);
   setTimeout(()=>closeModal('modal-ferr'),700);
-  salvar();rLists();
+  syncKeys('ferramentas','apontamentos');rLists();
 }
 
 // ════════════════════════════════════════════
@@ -3552,7 +3560,7 @@ function savMod(){
   } else { modelos.push(dados); }
   ['cmod-n','cmod-c','cmod-d'].forEach(id=>document.getElementById(id).value='');
   document.getElementById('cmod-st').value='ativo';
-  showMsg('msg-mod','Modelo salvo!',true);salvar();rLists();
+  showMsg('msg-mod','Modelo salvo!',true);syncKeys('modelos','esterilizacoes');rLists();
 }
 function editMod(i){
   const m=modelos[i];if(!m)return;editModIdx=i;
@@ -3563,7 +3571,7 @@ function editMod(i){
   showMsg('msg-mod','Editando — altere os campos e clique em Cadastrar.',true);
   document.getElementById('cmod-n').focus();
 }
-function delMod(i){if(confirm('Remover modelo?')){modelos.splice(i,1);if(editModIdx===i)editModIdx=-1;salvar();rLists();}}
+function delMod(i){if(confirm('Remover modelo?')){modelos.splice(i,1);if(editModIdx===i)editModIdx=-1;syncKeys('modelos');rLists();}}
 
 // ════════════════════════════════════════════
 // ── ESTERILIZAÇÃO ──
@@ -3754,7 +3762,7 @@ function salvarEster(){
     showMsg('msg-ester','Dados muito grandes — os laudos anexados são muito grandes. Remova/reduza um anexo e tente novamente.',false);
     return;
   }
-  salvar();
+  syncKeys('esterilizacoes');
   showMsg('msg-ester','Envio salvo!',true);
   setTimeout(()=>closeModal('modal-ester'),600);
   rEster();
@@ -3796,7 +3804,7 @@ function excluirEsterAtual(){
   if(!esterDetId)return;
   if(!confirm('Excluir este envio de esterilização? Esta ação não pode ser desfeita.'))return;
   esterilizacoes=esterilizacoes.filter(x=>x.id!==esterDetId);
-  salvar();closeModal('modal-ester-det');esterDetId=null;rEster();
+  syncKeys('esterilizacoes');closeModal('modal-ester-det');esterDetId=null;rEster();
 }
 
 // ── Edição de apontamento ──
@@ -4003,7 +4011,7 @@ function saveEditAp(){
   };
   showMsg('msg-eap','Salvo!',true);
   setTimeout(()=>closeModal('modal-ap'),700);
-  salvar();rApTbl();filtrar();
+  syncKeys('apontamentos');rApTbl();filtrar();
 }
 
 // ── Meta Geral ──
@@ -4271,7 +4279,7 @@ function criarTendencia(){
     criadoEm:nowStr(),
     realizado:{} // {data: qtd}
   });
-  salvar();
+  syncKeys('tendencias');
   showMsg('t-msg','Tendência salva!',true);
   // limpar form
   document.getElementById('t-nome').value='';
@@ -4385,7 +4393,7 @@ function addRealTend(){
   if(!t.realizado)t.realizado={};
   // soma se já houver registro nessa data
   t.realizado[d]=(parseFloat(t.realizado[d])||0)+q;
-  salvar();
+  syncKeys('tendencias');
   document.getElementById('mt-real-qtd').value='';
   showMsg('mt-msg','Registrado! Tendência recalculada.',true);
   refreshTendModal();
@@ -4396,7 +4404,7 @@ function removRealTend(d){
   const t=tendencias.find(x=>x.id===_tendAtual);
   if(!t||!t.realizado)return;
   delete t.realizado[d];
-  salvar();
+  syncKeys('tendencias');
   refreshTendModal();
   renderTendCards();
 }
@@ -4405,7 +4413,7 @@ function excluirTendencia(){
   if(!_tendAtual)return;
   if(!confirm('Excluir esta tendência permanentemente?'))return;
   tendencias=tendencias.filter(t=>t.id!==_tendAtual);
-  salvar();
+  syncKeys('tendencias');
   closeModal('modal-tend');
   _tendAtual=null;
   renderTendCards();
