@@ -2012,7 +2012,7 @@ function calcLinhaEf(l){
   const p=getProcessoAtual();
   const metaH=p?p.meta:0;
   const dur=horasEntre(l.hi,l.hf);
-  const metaLinha=metaH&&dur>0?Math.round(metaH*dur*100)/100:0;
+  const metaLinha=metaH&&dur>0?Math.round(metaH*dur):0;
   const q=parseFloat(l.qtd)||0;
   const efV=metaLinha>0?Math.round(q/metaLinha*100):null;
   return{metaLinha,q,efV};
@@ -2442,19 +2442,12 @@ function autoPreencherSemProducao(p,dtSel){
   const horasJaRegistradas=new Set(salvas.map(a=>bucketHourOf((a.periodo||'').split('–')[0])).filter(h=>h!==null));
   let mudou=false;
   if(!intervalosReais.length){
-    // Nenhum apontamento real neste dia. Só é definitivo quando o expediente já pode ser
-    // considerado encerrado: dia passado = com certeza encerrado; hoje = só depois das 19h
-    // (horários futuros de hoje, antes das 19h, ainda não devem ser marcados como "sem produção").
-    const jornadaEncerrada=!ehHoje||new Date().getHours()>=FIM_EXPEDIENTE;
-    if(!jornadaEncerrada)return false;
-    // Dia útil sem nenhum apontamento registrado: gera o expediente inteiro (6h–19h) como
-    // "sem produção" já contando a meta cheia, para que o dia conte como 0% da meta atingida
-    // nos indicadores/relatórios, em vez de simplesmente ser ignorado.
-    for(let h=6;h<FIM_EXPEDIENTE;h++){
-      if(!horasJaRegistradas.has(h)){criarApontamentoSemProducao(p,dtSel,h,true);horasJaRegistradas.add(h);mudou=true;}
-    }
-    if(mudou)syncKeys('apontamentos');
-    return mudou;
+    // Nenhum apontamento real deste processo neste dia: o processo simplesmente não foi
+    // trabalhado/apontado nesta data (pode ter sido outro processo), então não preenchemos
+    // o expediente inteiro como "sem produção" automaticamente. O preenchimento automático
+    // só se aplica a horas vazias dentro de um dia em que o processo JÁ está sendo apontado
+    // (ver preenchimento de lacunas abaixo, que exige ao menos um apontamento real no dia).
+    return false;
   }
   const inicioMin=Math.min(...intervalosReais.map(iv=>iv[0]));
   const fimMin=Math.max(...intervalosReais.map(iv=>iv[1]));
@@ -2557,7 +2550,7 @@ function atualizaResumoHora(){
   const total=linhasHora.reduce((s,l)=>s+(parseFloat(l.qtd)||0),0);
   const totalMeta=linhasHora.reduce((s,l)=>{
     const dur=horasEntre(l.hi,l.hf);
-    return s+(metaH&&dur>0?Math.round(metaH*dur*100)/100:0);
+    return s+(metaH&&dur>0?Math.round(metaH*dur):0);
   },0);
   const efGeral=totalMeta>0?Math.round(total/totalMeta*100):null;
   const efCor=efGeral===null?'var(--gy3)':efGeral>=100?'var(--g)':efGeral>=80?'var(--y)':'var(--r)';
@@ -2724,7 +2717,7 @@ function salvarApGrid(){
     }
     linhasValidas.forEach(l=>{
       const dur=horasEntre(l.hi,l.hf);
-      const metaLinha=dur>0?Math.round(p.meta*dur*100)/100:p.meta;
+      const metaLinha=dur>0?Math.round(p.meta*dur):p.meta;
       const grupos=(l.problemas||[]).filter(g=>g.prob||g.classif||(parseFloat(g.refugo)||0));
       const paradas=grupos.map(g=>g.prob).filter(Boolean);
       const classif=(grupos.find(g=>g.classif)||{}).classif||'';
@@ -3172,7 +3165,7 @@ function recalcularApontamentosMeta(cod){
     const mv=metaVigentePara(cod,dataAp);
     if(!mv)return;
     const novoBase=mv.val;
-    const novoMeta=(a.tipo==='hora')?(a.durHoras?Math.round(novoBase*a.durHoras*100)/100:novoBase):novoBase;
+    const novoMeta=(a.tipo==='hora')?(a.durHoras?Math.round(novoBase*a.durHoras):novoBase):novoBase;
     if(a.metaBase===novoBase&&a.meta===novoMeta)return;
     a.metaBase=novoBase;a.meta=novoMeta;
     alterados++;
@@ -3938,7 +3931,7 @@ function calcMetaHoraEA(){
   const hi=document.getElementById('ea-hi').value;
   const hf=document.getElementById('ea-hf').value;
   const dur=horasEntre(hi,hf);
-  const metaCalculada=dur>0?Math.round(metaBase*dur*100)/100:metaBase;
+  const metaCalculada=dur>0?Math.round(metaBase*dur):metaBase;
   document.getElementById('ea-meta').value=metaCalculada;
   const label=document.getElementById('ea-ml');
   if(dur>0){
